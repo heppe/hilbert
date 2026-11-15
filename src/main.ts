@@ -21,16 +21,114 @@ const camera = new THREE.PerspectiveCamera(
   0.1,
   100,
 )
-camera.position.z = 3
+camera.position.set(2.6, 2.2, 3.4)
+camera.lookAt(0, 0, 0)
 
-const geometry = new THREE.BoxGeometry(1, 1, 1)
-const material = new THREE.MeshStandardMaterial({
-  color: 0x4f8cff,
-  metalness: 0.2,
-  roughness: 0.35,
-})
-const cube = new THREE.Mesh(geometry, material)
-scene.add(cube)
+/**
+ * 3D Hilbert curve (volume-filling).
+ * Based on the classic recursive octant construction used in three.js examples.
+ * `depth` is remaining recursion depth: depth 1 → 64 points (order 2 / 4×4×4).
+ */
+function hilbert3D(
+  center = new THREE.Vector3(0, 0, 0),
+  size = 1,
+  depth = 1,
+  v0 = 0,
+  v1 = 1,
+  v2 = 2,
+  v3 = 3,
+  v4 = 4,
+  v5 = 5,
+  v6 = 6,
+  v7 = 7,
+): THREE.Vector3[] {
+  const half = size / 2
+  const corners = [
+    new THREE.Vector3(center.x - half, center.y + half, center.z - half),
+    new THREE.Vector3(center.x - half, center.y + half, center.z + half),
+    new THREE.Vector3(center.x - half, center.y - half, center.z + half),
+    new THREE.Vector3(center.x - half, center.y - half, center.z - half),
+    new THREE.Vector3(center.x + half, center.y - half, center.z - half),
+    new THREE.Vector3(center.x + half, center.y - half, center.z + half),
+    new THREE.Vector3(center.x + half, center.y + half, center.z + half),
+    new THREE.Vector3(center.x + half, center.y + half, center.z - half),
+  ]
+  const ordered = [
+    corners[v0],
+    corners[v1],
+    corners[v2],
+    corners[v3],
+    corners[v4],
+    corners[v5],
+    corners[v6],
+    corners[v7],
+  ]
+
+  if (depth > 0) {
+    const next = depth - 1
+    return [
+      ...hilbert3D(ordered[0], half, next, v0, v3, v4, v7, v6, v5, v2, v1),
+      ...hilbert3D(ordered[1], half, next, v0, v7, v6, v1, v2, v5, v4, v3),
+      ...hilbert3D(ordered[2], half, next, v0, v7, v6, v1, v2, v5, v4, v3),
+      ...hilbert3D(ordered[3], half, next, v2, v3, v0, v1, v6, v7, v4, v5),
+      ...hilbert3D(ordered[4], half, next, v2, v3, v0, v1, v6, v7, v4, v5),
+      ...hilbert3D(ordered[5], half, next, v4, v3, v2, v5, v6, v1, v0, v7),
+      ...hilbert3D(ordered[6], half, next, v4, v3, v2, v5, v6, v1, v0, v7),
+      ...hilbert3D(ordered[7], half, next, v6, v5, v2, v1, v0, v3, v4, v7),
+    ]
+  }
+
+  return ordered
+}
+
+// Order 2 Hilbert volume: 4×4×4 = 64 cells → 63 segments (subdivided twice from a single cell).
+const ORDER = 2
+const points = hilbert3D(new THREE.Vector3(0, 0, 0), 1, ORDER - 1)
+const expectedPoints = (2 ** ORDER) ** 3
+if (points.length !== expectedPoints) {
+  throw new Error(
+    `Expected ${expectedPoints} Hilbert points for order ${ORDER}, got ${points.length}`,
+  )
+}
+
+const curve = new THREE.CatmullRomCurve3(points, false, 'catmullrom', 0)
+const tube = new THREE.Mesh(
+  new THREE.TubeGeometry(curve, 63 * 8, 0.035, 8, false),
+  new THREE.MeshStandardMaterial({
+    color: 0x4f8cff,
+    metalness: 0.25,
+    roughness: 0.4,
+  }),
+)
+
+// Soft rainbow along the polyline so traversal order is readable
+const linePositions = new Float32Array(points.length * 3)
+const lineColors = new Float32Array(points.length * 3)
+const color = new THREE.Color()
+for (let i = 0; i < points.length; i++) {
+  const p = points[i]
+  linePositions[i * 3] = p.x
+  linePositions[i * 3 + 1] = p.y
+  linePositions[i * 3 + 2] = p.z
+  color.setHSL(i / (points.length - 1), 0.75, 0.55)
+  lineColors[i * 3] = color.r
+  lineColors[i * 3 + 1] = color.g
+  lineColors[i * 3 + 2] = color.b
+}
+
+const lineGeometry = new THREE.BufferGeometry()
+lineGeometry.setAttribute('position', new THREE.BufferAttribute(linePositions, 3))
+lineGeometry.setAttribute('color', new THREE.BufferAttribute(lineColors, 3))
+
+const polyline = new THREE.Line(
+  lineGeometry,
+  new THREE.LineBasicMaterial({ vertexColors: true, linewidth: 2 }),
+)
+
+const hilbert = new THREE.Group()
+hilbert.add(tube)
+hilbert.add(polyline)
+scene.add(hilbert)
 
 const ambient = new THREE.AmbientLight(0xffffff, 0.45)
 scene.add(ambient)
@@ -54,8 +152,8 @@ function onResize() {
 window.addEventListener('resize', onResize)
 
 function animate() {
-  cube.rotation.x += 0.01
-  cube.rotation.y += 0.015
+  hilbert.rotation.x += 0.005
+  hilbert.rotation.y += 0.01
   renderer.render(scene, camera)
   requestAnimationFrame(animate)
 }
