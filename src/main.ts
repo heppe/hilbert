@@ -93,16 +93,36 @@ if (points.length !== expectedPoints) {
 
 const segmentCount = points.length - 1
 const curve = new THREE.CatmullRomCurve3(points, false, 'catmullrom', 0)
+
+/** Rainbow along the path: violet → blue → green → yellow → orange → red. */
+function colorAlongCurve(t: number, target: THREE.Color): THREE.Color {
+  const hue = (1 - Math.min(Math.max(t, 0), 1)) * (270 / 360)
+  return target.setHSL(hue, 0.85, 0.55)
+}
+
+const tubeGeometry = new THREE.TubeGeometry(curve, segmentCount * 8, 0.045, 8, false)
+const tubeColors = new Float32Array(tubeGeometry.attributes.position.count * 3)
+const tubeColor = new THREE.Color()
+const tubeUv = tubeGeometry.attributes.uv
+for (let i = 0; i < tubeGeometry.attributes.position.count; i++) {
+  // uv.x runs 0→1 along the curve length
+  colorAlongCurve(tubeUv.getX(i), tubeColor)
+  tubeColors[i * 3] = tubeColor.r
+  tubeColors[i * 3 + 1] = tubeColor.g
+  tubeColors[i * 3 + 2] = tubeColor.b
+}
+tubeGeometry.setAttribute('color', new THREE.BufferAttribute(tubeColors, 3))
+
 const tube = new THREE.Mesh(
-  new THREE.TubeGeometry(curve, segmentCount * 8, 0.045, 8, false),
+  tubeGeometry,
   new THREE.MeshStandardMaterial({
-    color: 0x4f8cff,
+    vertexColors: true,
     metalness: 0.25,
     roughness: 0.4,
   }),
 )
 
-// Soft rainbow along the polyline so traversal order is readable
+// Matching rainbow on the polyline, sampled by point / segment index
 const linePositions = new Float32Array(points.length * 3)
 const lineColors = new Float32Array(points.length * 3)
 const color = new THREE.Color()
@@ -111,7 +131,7 @@ for (let i = 0; i < points.length; i++) {
   linePositions[i * 3] = p.x
   linePositions[i * 3 + 1] = p.y
   linePositions[i * 3 + 2] = p.z
-  color.setHSL(i / (points.length - 1), 0.75, 0.55)
+  colorAlongCurve(i / segmentCount, color)
   lineColors[i * 3] = color.r
   lineColors[i * 3 + 1] = color.g
   lineColors[i * 3 + 2] = color.b
