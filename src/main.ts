@@ -15,7 +15,7 @@ renderer.setClearColor(0x0b0d10)
 
 const scene = new THREE.Scene()
 // Soft exponential fog matching the clear color — light participating media.
-scene.fog = new THREE.FogExp2(0x0b0d10, 0.12)
+scene.fog = new THREE.FogExp2(0x0b0d10, 0.24)
 
 const camera = new THREE.PerspectiveCamera(
   60,
