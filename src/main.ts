@@ -203,7 +203,7 @@ const shortcuts = new THREE.LineSegments(
 
 // Soft cyan cubic Bezier spline: loosely follows the Hilbert path with jiggle,
 // using Catmull–Rom→Bezier handles so turns stay gradual (low acceleration).
-const JIGGLE = 0.06
+const JIGGLE = 0.18
 const jiggled = points.map((p) =>
   new THREE.Vector3(
     p.x + (Math.random() * 2 - 1) * JIGGLE,
