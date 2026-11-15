@@ -18,11 +18,9 @@ const scene = new THREE.Scene()
 const camera = new THREE.PerspectiveCamera(
   60,
   window.innerWidth / window.innerHeight,
-  0.1,
+  0.01,
   100,
 )
-camera.position.set(2.6, 2.2, 3.4)
-camera.lookAt(0, 0, 0)
 
 /**
  * 3D Hilbert curve (volume-filling).
@@ -212,36 +210,33 @@ const jiggled = points.map((p) =>
   ),
 )
 
-function bezierSamplesForSegment(
+function cubicBezierForSegment(
   p0: THREE.Vector3,
   p1: THREE.Vector3,
   p2: THREE.Vector3,
   p3: THREE.Vector3,
-  samples: number,
-): THREE.Vector3[] {
-  // Cubic Bezier equivalent of centripetal-ish Catmull–Rom segment p1→p2
+): THREE.CubicBezierCurve3 {
+  // Cubic Bezier equivalent of Catmull–Rom segment p1→p2 (gradual turns)
   const b0 = p1
   const b1 = p1.clone().add(p2.clone().sub(p0).multiplyScalar(1 / 6))
   const b2 = p2.clone().sub(p3.clone().sub(p1).multiplyScalar(1 / 6))
   const b3 = p2
-  const bezier = new THREE.CubicBezierCurve3(b0, b1, b2, b3)
-  return bezier.getPoints(samples)
+  return new THREE.CubicBezierCurve3(b0, b1, b2, b3)
 }
 
-const bezierSamples: THREE.Vector3[] = []
-const SAMPLES_PER_SEGMENT = 12
+const bezierPath = new THREE.CurvePath<THREE.Vector3>()
 for (let i = 0; i < jiggled.length - 1; i++) {
   const p0 = jiggled[Math.max(0, i - 1)]
   const p1 = jiggled[i]
   const p2 = jiggled[i + 1]
   const p3 = jiggled[Math.min(jiggled.length - 1, i + 2)]
-  const segmentPoints = bezierSamplesForSegment(p0, p1, p2, p3, SAMPLES_PER_SEGMENT)
-  // Avoid duplicating the shared endpoint between segments
-  const start = i === 0 ? 0 : 1
-  for (let k = start; k < segmentPoints.length; k++) {
-    bezierSamples.push(segmentPoints[k])
-  }
+  bezierPath.add(cubicBezierForSegment(p0, p1, p2, p3))
 }
+
+const SAMPLES_PER_SEGMENT = 12
+const bezierSamples = bezierPath.getPoints(
+  (jiggled.length - 1) * SAMPLES_PER_SEGMENT,
+)
 
 const bezierPositions = new Float32Array(bezierSamples.length * 3)
 for (let i = 0; i < bezierSamples.length; i++) {
@@ -289,9 +284,35 @@ function onResize() {
 
 window.addEventListener('resize', onResize)
 
+// Camera rides the cyan Bezier spline, looking ahead along travel direction.
+const clock = new THREE.Clock()
+const camPos = new THREE.Vector3()
+const lookTarget = new THREE.Vector3()
+const tangent = new THREE.Vector3()
+let pathProgress = 0
+const PATH_SPEED = 0.04 // full loop ~25s
+
+bezierPath.updateArcLengths()
+bezierPath.getPointAt(0, camPos)
+bezierPath.getTangentAt(0, tangent)
+camera.position.copy(camPos)
+camera.lookAt(lookTarget.copy(camPos).add(tangent))
+
 function animate() {
-  hilbert.rotation.x += 0.005
-  hilbert.rotation.y += 0.01
+  const dt = clock.getDelta()
+  pathProgress = (pathProgress + PATH_SPEED * dt) % 1
+
+  bezierPath.getPointAt(pathProgress, camPos)
+  bezierPath.getTangentAt(pathProgress, tangent)
+  if (tangent.lengthSq() < 1e-8) {
+    tangent.set(0, 0, -1)
+  } else {
+    tangent.normalize()
+  }
+
+  camera.position.copy(camPos)
+  camera.lookAt(lookTarget.copy(camPos).add(tangent))
+
   renderer.render(scene, camera)
   requestAnimationFrame(animate)
 }
