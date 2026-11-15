@@ -294,8 +294,8 @@ function onResize() {
 window.addEventListener('resize', onResize)
 
 function animate() {
-  hilbert.rotation.x += 0.005
-  hilbert.rotation.y += 0.01
+  hilbert.rotation.x += 0.0025
+  hilbert.rotation.y += 0.005
   renderer.render(scene, camera)
   requestAnimationFrame(animate)
 }
