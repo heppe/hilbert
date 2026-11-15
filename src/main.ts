@@ -27,7 +27,7 @@ camera.lookAt(0, 0, 0)
 /**
  * 3D Hilbert curve (volume-filling).
  * Based on the classic recursive octant construction used in three.js examples.
- * `depth` is remaining recursion depth: depth 0 → 8 points (order 1 / 2×2×2).
+ * `depth` is remaining recursion depth: depth 1 → 64 points (order 2 / 4×4×4).
  */
 function hilbert3D(
   center = new THREE.Vector3(0, 0, 0),
@@ -81,8 +81,8 @@ function hilbert3D(
   return ordered
 }
 
-// Order 1 Hilbert volume: 2×2×2 = 8 cells → 7 segments (one subdivision).
-const ORDER = 1
+// Order 2 Hilbert volume: 4×4×4 = 64 cells → 63 segments (two subdivisions).
+const ORDER = 2
 const points = hilbert3D(new THREE.Vector3(0, 0, 0), 1, ORDER - 1)
 const expectedPoints = (2 ** ORDER) ** 3
 if (points.length !== expectedPoints) {
