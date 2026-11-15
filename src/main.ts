@@ -146,27 +146,24 @@ const polyline = new THREE.Line(
   new THREE.LineBasicMaterial({ vertexColors: true, linewidth: 2 }),
 )
 
-// Four white shortcuts between random distinct pairs of curve points
+// Four white shortcuts: shortest straight-line chords between distinct curve points
+// (skip consecutive Hilbert neighbors so we don't redraw existing path edges).
 const SHORTCUT_COUNT = 4
-const shortcutPositions = new Float32Array(SHORTCUT_COUNT * 2 * 3)
-const usedPairs = new Set<string>()
-
-function randomPointIndex(): number {
-  return Math.floor(Math.random() * points.length)
-}
-
-for (let s = 0; s < SHORTCUT_COUNT; s++) {
-  let a = randomPointIndex()
-  let b = randomPointIndex()
-  let key = a < b ? `${a}-${b}` : `${b}-${a}`
-  let guard = 0
-  while ((a === b || usedPairs.has(key)) && guard++ < 100) {
-    a = randomPointIndex()
-    b = randomPointIndex()
-    key = a < b ? `${a}-${b}` : `${b}-${a}`
+type Chord = { a: number; b: number; distSq: number }
+const chords: Chord[] = []
+for (let i = 0; i < points.length; i++) {
+  for (let j = i + 1; j < points.length; j++) {
+    if (j === i + 1) continue
+    const distSq = points[i].distanceToSquared(points[j])
+    chords.push({ a: i, b: j, distSq })
   }
-  usedPairs.add(key)
+}
+chords.sort((x, y) => x.distSq - y.distSq)
+const shortest = chords.slice(0, SHORTCUT_COUNT)
 
+const shortcutPositions = new Float32Array(SHORTCUT_COUNT * 2 * 3)
+for (let s = 0; s < shortest.length; s++) {
+  const { a, b } = shortest[s]
   const pa = points[a]
   const pb = points[b]
   const offset = s * 6
