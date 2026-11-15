@@ -267,6 +267,11 @@ hilbert.add(shortcuts)
 hilbert.add(bezierSpline)
 scene.add(hilbert)
 
+// Fixed ground grid for horizon / depth reference (does not spin with hilbert).
+const groundGrid = new THREE.GridHelper(12, 24, 0x2a3038, 0x15181e)
+groundGrid.position.y = -1.25
+scene.add(groundGrid)
+
 const ambient = new THREE.AmbientLight(0xffffff, 0.75)
 scene.add(ambient)
 
