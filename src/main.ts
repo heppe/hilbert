@@ -201,10 +201,71 @@ const shortcuts = new THREE.LineSegments(
   new THREE.LineBasicMaterial({ color: 0xffffff }),
 )
 
+// Soft cyan cubic Bezier spline: loosely follows the Hilbert path with jiggle,
+// using Catmull–Rom→Bezier handles so turns stay gradual (low acceleration).
+const JIGGLE = 0.06
+const jiggled = points.map((p) =>
+  new THREE.Vector3(
+    p.x + (Math.random() * 2 - 1) * JIGGLE,
+    p.y + (Math.random() * 2 - 1) * JIGGLE,
+    p.z + (Math.random() * 2 - 1) * JIGGLE,
+  ),
+)
+
+function bezierSamplesForSegment(
+  p0: THREE.Vector3,
+  p1: THREE.Vector3,
+  p2: THREE.Vector3,
+  p3: THREE.Vector3,
+  samples: number,
+): THREE.Vector3[] {
+  // Cubic Bezier equivalent of centripetal-ish Catmull–Rom segment p1→p2
+  const b0 = p1
+  const b1 = p1.clone().add(p2.clone().sub(p0).multiplyScalar(1 / 6))
+  const b2 = p2.clone().sub(p3.clone().sub(p1).multiplyScalar(1 / 6))
+  const b3 = p2
+  const bezier = new THREE.CubicBezierCurve3(b0, b1, b2, b3)
+  return bezier.getPoints(samples)
+}
+
+const bezierSamples: THREE.Vector3[] = []
+const SAMPLES_PER_SEGMENT = 12
+for (let i = 0; i < jiggled.length - 1; i++) {
+  const p0 = jiggled[Math.max(0, i - 1)]
+  const p1 = jiggled[i]
+  const p2 = jiggled[i + 1]
+  const p3 = jiggled[Math.min(jiggled.length - 1, i + 2)]
+  const segmentPoints = bezierSamplesForSegment(p0, p1, p2, p3, SAMPLES_PER_SEGMENT)
+  // Avoid duplicating the shared endpoint between segments
+  const start = i === 0 ? 0 : 1
+  for (let k = start; k < segmentPoints.length; k++) {
+    bezierSamples.push(segmentPoints[k])
+  }
+}
+
+const bezierPositions = new Float32Array(bezierSamples.length * 3)
+for (let i = 0; i < bezierSamples.length; i++) {
+  bezierPositions[i * 3] = bezierSamples[i].x
+  bezierPositions[i * 3 + 1] = bezierSamples[i].y
+  bezierPositions[i * 3 + 2] = bezierSamples[i].z
+}
+
+const bezierGeometry = new THREE.BufferGeometry()
+bezierGeometry.setAttribute(
+  'position',
+  new THREE.BufferAttribute(bezierPositions, 3),
+)
+
+const bezierSpline = new THREE.Line(
+  bezierGeometry,
+  new THREE.LineBasicMaterial({ color: 0x40f0e0 }),
+)
+
 const hilbert = new THREE.Group()
 hilbert.add(tube)
 hilbert.add(polyline)
 hilbert.add(shortcuts)
+hilbert.add(bezierSpline)
 scene.add(hilbert)
 
 const ambient = new THREE.AmbientLight(0xffffff, 0.45)
