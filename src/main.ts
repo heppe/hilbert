@@ -15,7 +15,7 @@ renderer.setClearColor(0x0b0d10)
 
 const scene = new THREE.Scene()
 // Soft exponential fog matching the clear color — light participating media.
-scene.fog = new THREE.FogExp2(0x0b0d10, 0.24)
+scene.fog = new THREE.FogExp2(0x0b0d10, 0.11)
 
 const camera = new THREE.PerspectiveCamera(
   60,
@@ -267,14 +267,14 @@ hilbert.add(shortcuts)
 hilbert.add(bezierSpline)
 scene.add(hilbert)
 
-const ambient = new THREE.AmbientLight(0xffffff, 0.45)
+const ambient = new THREE.AmbientLight(0xffffff, 0.75)
 scene.add(ambient)
 
-const keyLight = new THREE.DirectionalLight(0xffffff, 1.1)
+const keyLight = new THREE.DirectionalLight(0xffffff, 1.6)
 keyLight.position.set(2.5, 3, 4)
 scene.add(keyLight)
 
-const fillLight = new THREE.DirectionalLight(0x88aaff, 0.35)
+const fillLight = new THREE.DirectionalLight(0x88aaff, 0.55)
 fillLight.position.set(-3, -1, 2)
 scene.add(fillLight)
 
