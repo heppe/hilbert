@@ -146,9 +146,53 @@ const polyline = new THREE.Line(
   new THREE.LineBasicMaterial({ vertexColors: true, linewidth: 2 }),
 )
 
+// Four white shortcuts between random distinct pairs of curve points
+const SHORTCUT_COUNT = 4
+const shortcutPositions = new Float32Array(SHORTCUT_COUNT * 2 * 3)
+const usedPairs = new Set<string>()
+
+function randomPointIndex(): number {
+  return Math.floor(Math.random() * points.length)
+}
+
+for (let s = 0; s < SHORTCUT_COUNT; s++) {
+  let a = randomPointIndex()
+  let b = randomPointIndex()
+  let key = a < b ? `${a}-${b}` : `${b}-${a}`
+  let guard = 0
+  while ((a === b || usedPairs.has(key)) && guard++ < 100) {
+    a = randomPointIndex()
+    b = randomPointIndex()
+    key = a < b ? `${a}-${b}` : `${b}-${a}`
+  }
+  usedPairs.add(key)
+
+  const pa = points[a]
+  const pb = points[b]
+  const offset = s * 6
+  shortcutPositions[offset] = pa.x
+  shortcutPositions[offset + 1] = pa.y
+  shortcutPositions[offset + 2] = pa.z
+  shortcutPositions[offset + 3] = pb.x
+  shortcutPositions[offset + 4] = pb.y
+  shortcutPositions[offset + 5] = pb.z
+}
+
+const shortcutGeometry = new THREE.BufferGeometry()
+shortcutGeometry.setAttribute(
+  'position',
+  new THREE.BufferAttribute(shortcutPositions, 3),
+)
+
+const shortcuts = new THREE.LineSegments(
+  shortcutGeometry,
+  new THREE.LineBasicMaterial({ color: 0xffffff }),
+)
+
 const hilbert = new THREE.Group()
 hilbert.add(tube)
 hilbert.add(polyline)
+hilbert.add(shortcuts)
 scene.add(hilbert)
 
 const ambient = new THREE.AmbientLight(0xffffff, 0.45)
