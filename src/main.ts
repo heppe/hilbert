@@ -18,9 +18,11 @@ const scene = new THREE.Scene()
 const camera = new THREE.PerspectiveCamera(
   60,
   window.innerWidth / window.innerHeight,
-  0.01,
+  0.1,
   100,
 )
+camera.position.set(2.6, 2.2, 3.4)
+camera.lookAt(0, 0, 0)
 
 /**
  * 3D Hilbert curve (volume-filling).
@@ -284,35 +286,9 @@ function onResize() {
 
 window.addEventListener('resize', onResize)
 
-// Camera rides the cyan Bezier spline, looking ahead along travel direction.
-const clock = new THREE.Clock()
-const camPos = new THREE.Vector3()
-const lookTarget = new THREE.Vector3()
-const tangent = new THREE.Vector3()
-let pathProgress = 0
-const PATH_SPEED = 0.04 // full loop ~25s
-
-bezierPath.updateArcLengths()
-bezierPath.getPointAt(0, camPos)
-bezierPath.getTangentAt(0, tangent)
-camera.position.copy(camPos)
-camera.lookAt(lookTarget.copy(camPos).add(tangent))
-
 function animate() {
-  const dt = clock.getDelta()
-  pathProgress = (pathProgress + PATH_SPEED * dt) % 1
-
-  bezierPath.getPointAt(pathProgress, camPos)
-  bezierPath.getTangentAt(pathProgress, tangent)
-  if (tangent.lengthSq() < 1e-8) {
-    tangent.set(0, 0, -1)
-  } else {
-    tangent.normalize()
-  }
-
-  camera.position.copy(camPos)
-  camera.lookAt(lookTarget.copy(camPos).add(tangent))
-
+  hilbert.rotation.x += 0.005
+  hilbert.rotation.y += 0.01
   renderer.render(scene, camera)
   requestAnimationFrame(animate)
 }
