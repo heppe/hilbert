@@ -23,7 +23,7 @@ const camera = new THREE.PerspectiveCamera(
   0.1,
   100,
 )
-camera.position.set(2.6, 2.2, 3.4)
+camera.position.set(1.3, 1.1, 1.7)
 camera.lookAt(0, 0, 0)
 
 /**
