@@ -146,24 +146,39 @@ const polyline = new THREE.Line(
   new THREE.LineBasicMaterial({ vertexColors: true, linewidth: 2 }),
 )
 
-// Four white shortcuts: shortest straight-line chords between distinct curve points
-// (skip consecutive Hilbert neighbors so we don't redraw existing path edges).
+// Four white shortcuts spread along the path: one shortest non-consecutive
+// chord inside each quarter of the 64-point curve.
 const SHORTCUT_COUNT = 4
-type Chord = { a: number; b: number; distSq: number }
-const chords: Chord[] = []
-for (let i = 0; i < points.length; i++) {
-  for (let j = i + 1; j < points.length; j++) {
-    if (j === i + 1) continue
-    const distSq = points[i].distanceToSquared(points[j])
-    chords.push({ a: i, b: j, distSq })
-  }
-}
-chords.sort((x, y) => x.distSq - y.distSq)
-const shortest = chords.slice(0, SHORTCUT_COUNT)
+const spanSize = Math.ceil(points.length / SHORTCUT_COUNT)
 
-const shortcutPositions = new Float32Array(SHORTCUT_COUNT * 2 * 3)
-for (let s = 0; s < shortest.length; s++) {
-  const { a, b } = shortest[s]
+function shortestChordInSpan(
+  start: number,
+  end: number,
+): { a: number; b: number } | null {
+  let best: { a: number; b: number; distSq: number } | null = null
+  for (let i = start; i < end; i++) {
+    for (let j = i + 1; j < end; j++) {
+      if (j === i + 1) continue
+      const distSq = points[i].distanceToSquared(points[j])
+      if (!best || distSq < best.distSq) {
+        best = { a: i, b: j, distSq }
+      }
+    }
+  }
+  return best ? { a: best.a, b: best.b } : null
+}
+
+const spreadShortcuts: { a: number; b: number }[] = []
+for (let s = 0; s < SHORTCUT_COUNT; s++) {
+  const start = s * spanSize
+  const end = Math.min(points.length, start + spanSize)
+  const chord = shortestChordInSpan(start, end)
+  if (chord) spreadShortcuts.push(chord)
+}
+
+const shortcutPositions = new Float32Array(spreadShortcuts.length * 2 * 3)
+for (let s = 0; s < spreadShortcuts.length; s++) {
+  const { a, b } = spreadShortcuts[s]
   const pa = points[a]
   const pb = points[b]
   const offset = s * 6
